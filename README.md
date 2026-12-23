@@ -16,6 +16,7 @@ Materiale didattico non ufficiale. I quesiti non sono anticipazioni del concorso
   I quesiti originali sono atti ufficiali del Ministero dell'Università e della Ricerca.
 - **Quesiti adattati dall'esame MIR (Spagna)** e dalla **banca ministeriale dell'Esame di Stato 2019**: da EuropeMedQA (CC BY 4.0);
   i quesiti MIR sono tradotti in italiano, e dove mancava è stata aggiunta una quinta opzione; chiavi originali invariate. Esclusi quesiti superati o ambigui.
+- **ECG reali**: [PTB-XL](https://physionet.org/content/ptb-xl/1.0.3/) v1.0.3 (Wagner P. et al., PhysioNet, CC BY 4.0), resi come tracciato a 12 derivazioni; casi clinici redatti con IA, tracciati verificati visivamente.
 - **Quesiti originali SSM Studio**: in parte redatti con IA e controllati con verifiche automatiche e risoluzione indipendente; nessuna revisione clinica indipendente.
 
 Questo repository contiene solo l'app compilata.
