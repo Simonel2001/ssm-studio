@@ -18,6 +18,7 @@ Materiale didattico non ufficiale. I quesiti non sono anticipazioni del concorso
   i quesiti MIR sono tradotti in italiano, e dove mancava è stata aggiunta una quinta opzione; chiavi originali invariate. Esclusi quesiti superati o ambigui.
 - **ECG reali**: [PTB-XL](https://physionet.org/content/ptb-xl/1.0.3/) v1.0.3 (Wagner P. et al., PhysioNet, CC BY 4.0), e [Chapman–Ningbo](https://physionet.org/content/ecg-arrhythmia/1.0.0/) v1.0.0 (Zheng J. et al., PhysioNet, CC BY 4.0), resi come tracciato a 12 derivazioni; casi clinici redatti con IA, tracciati verificati visivamente.
 - **Figure da articoli ad accesso aperto** (PubMed Central, licenza CC BY 4.0): autori e rivista citati sotto ogni immagine.
+- **ECG da Wikimedia Commons**: M.-J.F. Agbayani ed E. Gonzales (CC BY 4.0); J. Heilman (CC BY-SA 4.0). Autore e licenza citati sotto ogni immagine.
 - **Quesiti originali SSM Studio**: in parte redatti con IA e controllati con verifiche automatiche e risoluzione indipendente; nessuna revisione clinica indipendente.
 
 Questo repository contiene solo l'app compilata.
