@@ -42,7 +42,7 @@ const jsonScript = (id, empty) => {
   LEGACY_KEY = "ssm-studio-2027-v1",
   CHANNEL = "main", // "main" o "beta" (pagina di prova in /beta/): stessi dati, stesso archivio, stessa sincronizzazione
   KEY = "ssm-studio-2027-v2",
-  APP_VERSION = "4.0.1",
+  APP_VERSION = "4.0.2",
   SCHEMA_VERSION = 4,
   BANK_VERSION = "2027.2",
   ALGORITHM_VERSION = "1.0",
@@ -1568,6 +1568,7 @@ function gChrome() {
   nav.querySelectorAll("[data-g]").forEach(
     (b) =>
       (b.onclick = () => {
+        if (!gLeaveOK()) return;
         flushTime();
         save();
         gNav(b.dataset.g);
@@ -1598,7 +1599,20 @@ function gAfterClassicPage() {
   // le pagine della vecchia app (impostazioni) dentro la nuova interfaccia
   document.querySelectorAll("header [data-page]").forEach((b) => b.classList.remove("active"));
 }
+// Solo la missione (e i test completi a tempo) si riprendono: le altre sessioni, se si esce, si concludono.
+const gResumable = (a) => !a || a.mode !== "game" || a.game?.kind === "mission";
+function gLeaveOK() {
+  const a = db.active;
+  if (view !== "session" || gResumable(a)) return true;
+  const k = a.game.kind,
+    msg = k === "challenge" ? "Uscendo, la sfida si conclude ora: i quesiti senza risposta contano come errati." : k === "rcp" ? "Uscendo, l’RCP si conclude ora (i quesiti senza risposta contano come errati). Potrai riprovare entro la scadenza." : "Uscendo, la sessione si conclude e vedrai i risultati.";
+  if (!confirm(msg)) return false;
+  finish(false);
+  return false;
+}
 function gNav(p) {
+  // sessione non riprendibile rimasta aperta (app chiusa o ricaricata): si conclude ora
+  if (gUI() === "game" && db.active && !gResumable(db.active)) return finish(false);
   gPage = p;
   view = "home";
   if (gUI() !== "game") return navigate("home");
@@ -1631,7 +1645,6 @@ function gHome() {
   const objText = o.type === 0 ? `Rispondi correttamente a ${o.target} quesiti` : o.type === 1 ? "Completa un ripasso" : `Completa una sessione ${o.target >= 20 ? "media" : "breve"} in una disciplina a scelta`;
   app.innerHTML = `<div class="ghome">
 <section class="gstudio empty"><div class="gstudio-empty"><b>Studio del medico</b><small>In costruzione</small></div><button class="gshop" id="gShop">🛒 Negozio</button></section>
-${a && !["mission"].includes(a.game?.kind) ? `<section class="gcard resume"><div><b>Sessione in corso</b><small>${esc(a.game ? KIND[a.game.kind] : modeNames[a.mode])} · ${Object.keys(a.answers).length}/${a.ids.length} risposte</small></div><button class="gbtn" id="gResume">Riprendi</button></section>` : ""}
 ${g.rcp ? `<section class="gcard rcp"><div class="gcardh"><span class="gico">💓</span><div><b>RCP · rianima lo slancio</b><small>Hai saltato un giorno. 30 quesiti, almeno metà corretti. Scade tra ${leftSpan(g.rcp.deadline)}.</small><div class="gprize">${coinRange(100, 150)}</div></div></div><button class="gbtn red" id="gRCP">Inizia RCP</button></section>` : ""}
 <section class="gcard mission ${g.day.missionDone ? "done" : ""}"><div class="gcardh"><span class="gico">🔥</span><div><b>Missione del giorno</b><small>${g.day.missionDone ? "Completata! Torna domani per far crescere lo slancio." : `${MIS_T[t]} quesiti${plan ? ` · ${plan.R} sbagliate recenti · ${plan.D} da ripassare · ${plan.N} nuovi` : ` · fino a ${MIS_R[t]} sbagliate recenti e ${MIS_D[t]} da ripassare, poi nuovi`}${g.day.studied ? ` · 40% su <b>${esc(g.day.studied)}</b>` : ""}`}</small>${g.day.missionDone ? "" : `<div class="gprize">${coinRange(100, 150)}</div>`}</div></div>${missionActive ? `<div class="gprog"><i style="width:${pct(Object.keys(a.confirmed).length, a.ids.length)}%"></i></div>` : ""}${g.day.missionDone ? '<span class="gdone">✓</span>' : `<button class="gbtn orange" id="gMission">${missionActive ? "Riprendi" : "Inizia"}</button>`}</section>
 ${g.challenges.map((c) => `<section class="gcard challenge"><div class="gcardh"><span class="gico">${CH_TYPES[c.type].icon}</span><div><b>Sfida: ${CH_TYPES[c.type].name}</b><small>${c.why ? esc(c.why) + " · " : ""}scade tra ${leftSpan(c.expires)}</small><div class="gprize"><span class="gprizechest">${chestSVG(["bronzo", "argento", "oro"][(c.tier || 1) - 1])}</span>${coinRange(200, 300)}</div></div></div><button class="gbtn gold" data-ch="${c.id}">${a?.game?.ch?.id === c.id ? "Riprendi" : "Affronta"}</button></section>`).join("")}
@@ -1644,7 +1657,6 @@ ${gSuggestHTML()}
     if (e) e.onclick = f;
   };
   on("gShop", () => gModal('<h2>🛒 Negozio</h2><p class="muted">Il negozio apre presto: qui potrai spendere le monete per arredare lo studio e vestire il tuo medico.</p>'));
-  on("gResume", gResume);
   on("gRCP", () => (a?.game?.kind === "rcp" ? gResume() : gStartRCP()));
   on("gMission", gStartMission);
   on("gObjReview", () => gNav("practice"));
@@ -1695,7 +1707,8 @@ function gLengthDialog(title, go, extra = "") {
 }
 function gPractice() {
   const nRev = gReviewIds().length;
-  app.innerHTML = `<div class="gpractice"><h1 class="gtitle">Esercitati</h1>
+  const ex = db.active && (db.active.mode === "exam" || db.active.mode === "official") ? db.active : null;
+  app.innerHTML = `<div class="gpractice"><h1 class="gtitle">Esercitati</h1>${ex ? `<section class="gcard resume"><div><b>⏱ ${ex.mode === "official" ? "Prova ufficiale SSM " + ex.officialYear : "Test completo"} in corso</b><small>${Object.keys(ex.answers).length}/${ex.ids.length} risposte · il tempo continua a scorrere</small></div><button class="gbtn" id="pResume">Riprendi</button></section>` : ""}
 <button class="gbig b-review" id="pReview" ${nRev ? "" : "disabled"}><span class="gico">🔁</span><span><b>Ripasso</b><small>${nRev ? `${nRev} quesiti da ripassare` : "Nessun quesito da ripassare: ottimo!"}</small></span></button>
 <button class="gbig b-general" id="pGeneral"><span class="gico">🧭</span><span><b>Generale</b><small>Tutte le discipline, con un 25% di ripasso · oppure Test completo</small></span></button>
 <h2 class="gsub">Argomenti</h2>
@@ -1714,6 +1727,7 @@ function gPractice() {
     (b) => (b.onclick = () => confirm(`Avviare la prova ufficiale SSM ${b.dataset.year}? Dura 210 minuti.`) && gStartOfficial(Number(b.dataset.year))),
   );
   document.getElementById("pClassic").onclick = () => gSetUI("classic");
+  document.getElementById("pResume")?.addEventListener("click", gResume);
 }
 function gInventory() {
   const g = db.game, medals = gMedalDefs();
@@ -1763,6 +1777,11 @@ function gDecorate(a, id) {
     gBudget();
   }
   if (a.mode === "exam") return;
+  const bh = document.getElementById("backhome");
+  if (bh && !gResumable(a)) {
+    bh.textContent = "Esci";
+    bh.onclick = () => gLeaveOK();
+  }
   if (NO_EARLY_END.includes(a.game.kind)) document.getElementById("finish")?.remove();
   const g = db.game, conf = !!a.confirmed[id], hid = conf ? [] : a.game.hidden[id] || [];
   hid.forEach((oi) => {
