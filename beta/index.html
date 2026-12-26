@@ -42,7 +42,7 @@ const jsonScript = (id, empty) => {
   LEGACY_KEY = "ssm-studio-2027-v1",
   CHANNEL = "beta", // "main" o "beta" (pagina di prova in /beta/): stessi dati, stesso archivio, stessa sincronizzazione
   KEY = "ssm-studio-2027-v2",
-  APP_VERSION = "4.0.0",
+  APP_VERSION = "4.0.1",
   SCHEMA_VERSION = 4,
   BANK_VERSION = "2027.2",
   ALGORITHM_VERSION = "1.0",
@@ -934,6 +934,11 @@ function gEnsure() {
   const g = db.game;
   for (const k of ["inv", "boost", "recent", "review", "stars", "cover", "medals", "ev", "ui"]) g[k] ??= {};
   g.challenges ??= [];
+  g.checked ??= addDays(dayKey(), -1);
+  g.seed ??= uuid();
+  g.xp ??= 0;
+  g.coins ??= 0;
+  g.createdAt ??= now();
   g.chests ??= [];
   gProcessDays();
   const today = dayKey();
@@ -1979,6 +1984,31 @@ function gTick() {
   document.querySelectorAll("[data-until]").forEach((e) => (e.textContent = fmtLeft(Number(e.dataset.until) - now())));
   if (gUI() === "game" && db.game && view !== "session" && view !== "results" && db.game.day?.key !== dayKey() && !document.querySelector(".gover")) gNav(gPage === "settings" ? "home" : gPage);
 }
+// ---------- Recupero una tantum dell'archivio della vecchia beta (fino alla 4.0.0 la beta aveva un archivio separato) ----------
+// Si sostituisce l'archivio principale solo se quello della beta ne contiene tutte le risposte e le sessioni
+// (la beta ne era una copia più le attività successive). Prima si salva un punto di ripristino; l'archivio beta non si cancella.
+function gBetaRecover() {
+  const BK = "ssm-studio-2027-beta";
+  try {
+    if (storageBlocked || localStorage.getItem(KEY + ".betaMerged")) return;
+    const braw = localStorage.getItem(BK);
+    if (!braw) return;
+    const bx = migrate(JSON.parse(braw)),
+      ev = new Set(bx.attemptLog.map((e) => e.eventId)),
+      ses = new Set(bx.history.map((h) => h.sessionId)),
+      missing = db.attemptLog.filter((e) => !ev.has(e.eventId)).length + db.history.filter((h) => !ses.has(h.sessionId)).length;
+    if (missing) {
+      localStorage.setItem(KEY + ".betaMerged", "conflict:" + missing);
+      gNote("Trovati progressi della vecchia beta, ma anche attività nuove nell’app: non unisco nulla in automatico. Nessun dato è stato toccato.");
+      return;
+    }
+    checkpoint(lastSaved, "Prima del recupero dei progressi della beta");
+    db = bx;
+    save();
+    localStorage.setItem(KEY + ".betaMerged", String(now()));
+    gNote("✅ Progressi della beta recuperati. Copia precedente in Impostazioni → Torna indietro.");
+  } catch (e) {}
+}
 
 try {
   let raw = localStorage.getItem(KEY),
@@ -2934,6 +2964,7 @@ window.addEventListener("storage", (e) => {
 });
 document.getElementById("syncStatus").onclick = () => (tokenOK() ? syncNow() : connectGoogle());
 setInterval(tick, 1000);
+gBetaRecover();
 dashboard();
 tick();
 weeklyLocal(lastSaved);
