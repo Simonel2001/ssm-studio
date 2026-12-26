@@ -43,7 +43,7 @@ const jsonScript = (id, empty) => {
   CHANNEL = "beta", // "main" o "beta" (anteprima in /beta/, archivio separato, senza sincronizzazione)
   MAIN_KEY = "ssm-studio-2027-v2",
   KEY = CHANNEL === "beta" ? "ssm-studio-2027-beta" : MAIN_KEY,
-  APP_VERSION = "4.0.0-beta.2",
+  APP_VERSION = "4.0.0-beta.3",
   SCHEMA_VERSION = 4,
   BANK_VERSION = "2027.2",
   ALGORITHM_VERSION = "1.0",
@@ -884,6 +884,9 @@ const rint = (a, b, r = Math.random) => a + Math.floor(r() * (b - a + 1)),
     const [y, m, d] = k.split("-").map(Number);
     return dayKey(new Date(y, m - 1, d + n, 12).getTime());
   };
+// Eventi del giorno uguali per tutti: il sorteggio dipende solo dalla data (non dal giocatore).
+const G_SEED = "ssm-studio-giornata-v1",
+  dayRng = (tag, k = dayKey()) => seeded(G_SEED + "|" + k + "|" + tag);
 function seeded(str) {
   let h = 2166136261;
   for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -927,7 +930,7 @@ function gEnsure() {
   gProcessDays();
   const today = dayKey();
   if (g.day?.key !== today) {
-    const r = seeded(g.seed + today);
+    const r = dayRng("giorno", today);
     g.day = { key: today, askStudied: r() < 0.4, studied: null, correct: 0, mission: null, missionDone: false, objective: null };
     const type = Math.floor(r() * 3);
     g.day.objective = { type, target: type === 0 ? OBJ_CORRECT[gTier()] : type === 2 ? OBJ_SIZE[gTier()] : 1, weak: type === 2 ? gWeakest(3) : [], done: false };
@@ -1289,13 +1292,20 @@ function gResume() {
 
 // ---------- Sfide ----------
 function gChallengeOffer(src, why) {
-  const g = db.game, r = Math.random;
-  const types = ["lampo", "precisione", "multimedia"];
-  if (gReviewIds().length >= 6) types.push("errori");
-  if (Object.values(gDiscLog()).some((l) => l.filter((e) => e.at >= now() - 14 * DAY).length >= 10)) types.push("debole");
-  const type = pickOne(types, r);
+  const g = db.game, r = dayRng("tipo-sfida|" + src + "|" + (why || ""));
+  // tipo e difficoltà dalla data; se il tipo estratto non è possibile per questo giocatore (pochi errori o dati),
+  // si passa al successivo nell'ordine fisso, così le giornate restano il più possibile uguali per tutti
+  const ORDER = ["lampo", "precisione", "multimedia", "errori", "debole"],
+    ok = {
+      lampo: true, precisione: true, multimedia: true,
+      errori: gReviewIds().length >= 6,
+      debole: Object.values(gDiscLog()).some((l) => l.filter((e) => e.at >= now() - 14 * DAY).length >= 10),
+    };
+  let k = Math.floor(r() * ORDER.length);
+  while (!ok[ORDER[k]]) k = (k + 1) % ORDER.length;
+  const type = ORDER[k], tier = wpick([[1, 40], [2, 40], [3, 20]], r);
   const exp = dayStart(addDays(dayKey(), 2)); // 48 ore circa: scade alla mezzanotte di domani
-  g.challenges.push({ id: uuid(), type, tier: wpick([[1, 40], [2, 40], [3, 20]]), src, why: why || "", expires: exp, status: "open" });
+  g.challenges.push({ id: uuid(), type, tier, src, why: why || "", expires: exp, status: "open" });
   gToast(`${CH_TYPES[type].icon} Nuova sfida: <b>${CH_TYPES[type].name}</b>`, "big");
 }
 function gChallengeStart(c) {
@@ -1455,7 +1465,7 @@ function gMissionDone(rew, how) {
       g.ev["s" + m] = true;
       gChallengeOffer("event", `${m} giorni di slancio`);
     }
-  if (seeded(g.seed + t + "ch")() < 0.4 && !g.ev["d" + t]) {
+  if (dayRng("sfida", t)() < 0.4 && !g.ev["d" + t]) {
     g.ev["d" + t] = true;
     gChallengeOffer("daily");
   }
