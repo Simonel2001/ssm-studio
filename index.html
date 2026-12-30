@@ -42,7 +42,7 @@ const jsonScript = (id, empty) => {
   LEGACY_KEY = "ssm-studio-2027-v1",
   CHANNEL = "main", // "main" o "beta" (pagina di prova in /beta/): stessi dati, stesso archivio, stessa sincronizzazione
   KEY = "ssm-studio-2027-v2",
-  APP_VERSION = "4.0.4",
+  APP_VERSION = "4.0.5",
   SCHEMA_VERSION = 4,
   BANK_VERSION = "2027.2",
   ALGORITHM_VERSION = "1.0",
@@ -3038,10 +3038,13 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController || reloading) return;
     reloading = true;
-    location.reload();
+    // Nuova versione: ricarica subito, o a fine sessione per non interrompere un quiz.
+    const go = () => { if (typeof db === "undefined" || !db.active) { location.reload(); return true; } };
+    if (!go()) { const t = setInterval(() => { if (go()) clearInterval(t); }, 3000); }
   });
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
   }).catch(() => {});
 }
 navigator.storage?.persist?.().catch(() => {});
