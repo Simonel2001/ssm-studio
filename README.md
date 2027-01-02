@@ -5,7 +5,8 @@ Si usa dal browser: **https://simonel2001.github.io/ssm-studio/**
 
 - **Telefono:** apri il link, poi "Aggiungi a schermata Home" (Safari: Condividi → Aggiungi alla schermata Home; Chrome: menu ⋮ → Installa app). Dopo la prima apertura funziona anche offline.
 - **PC:** apri il link, oppure scarica `index.html` e aprilo con doppio clic.
-- **Progressi:** restano solo sul dispositivo. Per spostarli usa *Impostazioni → Esporta progressi* e poi *Importa backup* sull'altro dispositivo.
+- **Progressi:** salvati sul dispositivo e, con l'accesso Google (Impostazioni), sincronizzati tra dispositivi. In alternativa: *Impostazioni → Esporta progressi* e poi *Importa backup*.
+- **Beta:** https://simonel2001.github.io/ssm-studio/beta/ (stesso archivio della versione principale).
 
 Materiale didattico non ufficiale. I quesiti non sono anticipazioni del concorso.
 
